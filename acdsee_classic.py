@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
             self.table.setColumnWidth(col, width)
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.itemSelectionChanged.connect(self.update_preview)
         self.table.itemDoubleClicked.connect(self.open_selected)
@@ -598,12 +599,18 @@ class MainWindow(QMainWindow):
                         continue
                     paths.append(Path(item.data(Qt.ItemDataRole.UserRole)))
         else:
-            for item in self.thumbnail_list.selectedItems():
+            for index in range(self.thumbnail_list.count()):
+                item = self.thumbnail_list.item(index)
+                if not item.isSelected():
+                    continue
                 path = Path(item.data(Qt.ItemDataRole.UserRole))
                 if not include_parent and path == self.current_dir.parent and item.text() == "..":
                     continue
                 paths.append(path)
         return paths
+
+    def selected_image_paths(self) -> list[Path]:
+        return [path for path in self.selected_paths() if path.is_file() and is_image(path)]
 
     def selected_path(self, include_parent: bool = False) -> Path | None:
         paths = self.selected_paths(include_parent=include_parent)
@@ -629,6 +636,7 @@ class MainWindow(QMainWindow):
 
     def open_selected(self) -> None:
         path = self.selected_path(include_parent=True)
+        selected_view_images = self.selected_image_paths() if len(self.selected_paths()) > 1 else None
         if not path:
             name, _ = QFileDialog.getOpenFileName(self, "Open", str(self.current_dir))
             path = Path(name) if name else None
@@ -637,7 +645,7 @@ class MainWindow(QMainWindow):
         if path.is_dir():
             self.change_dir(path)
         elif is_image(path):
-            self.enter_view_mode(path)
+            self.enter_view_mode(path, selected_view_images)
         else:
             self.open_external(path)
 
@@ -646,12 +654,13 @@ class MainWindow(QMainWindow):
         if not path or not path.is_file() or not is_image(path):
             QMessageBox.information(self, "View Mode", "Select an image file to enter View Mode.")
             return
-        self.enter_view_mode(path)
+        selected_view_images = self.selected_image_paths() if len(self.selected_paths()) > 1 else None
+        self.enter_view_mode(path, selected_view_images)
 
-    def enter_view_mode(self, path: Path) -> None:
+    def enter_view_mode(self, path: Path, selected_images: list[Path] | None = None) -> None:
         self.mode = "view"
         self.restore_view_window_geometry()
-        self.image_files = [p for p in self.visible_entries() if p.is_file() and is_image(p)]
+        self.image_files = selected_images or [p for p in self.visible_entries() if p.is_file() and is_image(p)]
         if path not in self.image_files:
             self.image_files = [path]
         self.image_index = self.image_files.index(path)
