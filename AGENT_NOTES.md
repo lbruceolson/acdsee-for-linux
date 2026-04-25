@@ -38,11 +38,13 @@ Modern branch additions:
 - Default appearance is `Modern Studio`.
 - Alternate dark appearance is `Modern Graphite`.
 - Settings are stored under the `acdsee-modern-v1` config profile to keep this branch separate from the classic version.
+- Folder tree, file list, thumbnail, and toolbar icons are drawn by `modern_icons.py` for stronger contrast across light and dark backgrounds.
 
 ## Project Layout
 
 - `acdsee_classic.py`: main `QMainWindow`, Browse Mode, View Mode, menus, toolbar, and orchestration.
 - `settings.py`: `AppStore`, persisted settings, app constants, shortcuts, and color scheme stylesheets.
+- `modern_icons.py`: branch-owned high-contrast icons used instead of low-contrast system theme icons.
 - `dialogs.py`: Options, Describe, Batch Rename, and Convert dialogs.
 - `widgets.py`: `FileListTable`, `ImageLabel`, `ThumbnailList`, and reusable widget behavior.
 - `viewer.py`: standalone viewer window for viewer-adjacent flows.
@@ -79,7 +81,7 @@ Use syntax checks after code edits:
 
 ```bash
 cd /home/lbruce/Codex-Workspace/acdsee_port
-python3 -m py_compile acdsee_classic.py browser.py dialogs.py file_ops.py image_ops.py settings.py viewer.py widgets.py
+python3 -m py_compile acdsee_classic.py browser.py dialogs.py file_ops.py image_ops.py modern_icons.py settings.py viewer.py widgets.py
 ```
 
 If display access is available, also launch the app and verify the changed flow in the UI.

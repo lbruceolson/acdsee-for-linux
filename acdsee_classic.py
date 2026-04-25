@@ -13,7 +13,6 @@ from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
-    QFileIconProvider,
     QHeaderView,
     QInputDialog,
     QLabel,
@@ -39,6 +38,7 @@ from browser import visible_entries as list_visible_entries
 from dialogs import BatchRenameDialog, ConvertDialog, DescriptionDialog, OptionsDialog
 from file_ops import copy_or_move_path, delete_path, unique_destination
 from image_ops import convert_image, file_size_text, flip_image, image_properties, is_image, rotate_image
+from modern_icons import ModernFileIconProvider, modern_file_icon, modern_icon
 from settings import APP_NAME, AppStore, apply_shortcut, color_scheme_stylesheet
 from viewer import ViewerWindow
 from widgets import FileListTable, ImageLabel, ThumbnailList
@@ -63,7 +63,7 @@ class MainWindow(QMainWindow):
         self.slide_timer.timeout.connect(self.next_view_image)
         self.browser_toolbar_actions: list[QAction] = []
         self.view_actions: dict[str, QAction] = {}
-        self.icon_provider = QFileIconProvider()
+        self.icon_provider = ModernFileIconProvider()
         self.build_ui()
         self.make_actions()
         self.apply_settings()
@@ -83,8 +83,9 @@ class MainWindow(QMainWindow):
         self.path_edit.setPlaceholderText("Folder path")
         self.path_edit.returnPressed.connect(lambda: self.change_dir(Path(self.path_edit.text()).expanduser()))
         self.tree = QTreeView()
-        self.tree.setAlternatingRowColors(True)
+        self.tree.setAlternatingRowColors(False)
         self.dir_model = QFileSystemModel(self)
+        self.dir_model.setIconProvider(self.icon_provider)
         self.dir_model.setFilter(QDir.Filter.AllDirs | QDir.Filter.NoDotAndDotDot | QDir.Filter.Drives)
         self.dir_model.setRootPath(QDir.rootPath())
         self.tree.setModel(self.dir_model)
@@ -273,8 +274,7 @@ class MainWindow(QMainWindow):
         self.set_view_actions_enabled(False)
 
     def add_action(self, menu, text, shortcut, slot, icon_name: str | None = None) -> QAction:
-        icon = QIcon.fromTheme(icon_name) if icon_name else QIcon()
-        action = QAction(icon, text, self)
+        action = QAction(modern_icon(icon_name), text, self)
         apply_shortcut(action, shortcut)
         action.triggered.connect(slot)
         menu.addAction(action)
@@ -301,7 +301,7 @@ class MainWindow(QMainWindow):
             ("options", "&Options...", "Ctrl+O", self.options, "preferences-system"),
         ]
         for name, text, shortcut, slot, icon_name in specs:
-            action = QAction(QIcon.fromTheme(icon_name), text, self)
+            action = QAction(modern_icon(icon_name), text, self)
             apply_shortcut(action, shortcut)
             action.triggered.connect(slot)
             self.addAction(action)
@@ -562,7 +562,7 @@ class MainWindow(QMainWindow):
         if name == "..":
             name_item.setToolTip("Open parent folder")
         info = QFileInfo(str(path))
-        name_item.setIcon(self.icon_provider.icon(info))
+        name_item.setIcon(modern_file_icon(info))
         self.table.setItem(row, 0, name_item)
         size_text = ""
         if path.is_file():
@@ -574,7 +574,7 @@ class MainWindow(QMainWindow):
         self.table.setItem(row, 1, QTableWidgetItem(size_text))
         self.table.setItem(row, 2, QTableWidgetItem(image_properties(path)))
         self.table.setItem(row, 3, QTableWidgetItem(self.store.descriptions.get(str(path), "")))
-        thumb_item = QListWidgetItem(self.icon_provider.icon(info), name)
+        thumb_item = QListWidgetItem(modern_file_icon(info), name)
         thumb_item.setData(Qt.ItemDataRole.UserRole, str(path))
         thumb_item.setToolTip(str(path))
         if path.is_file() and is_image(path):

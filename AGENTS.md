@@ -35,6 +35,7 @@ This ACDSee project should not need Proxmox, storage, or homelab access for norm
 - `PROMPTS.md`: reusable prompts for Codex CLI and Codex Cloud
 - `acdsee_classic.py`: main browser window and same-window View Mode workflow
 - `settings.py`: settings store, constants, shortcuts, and color schemes
+- `modern_icons.py`: high-contrast branch-owned icons for folders, file rows, and toolbar actions
 - `dialogs.py`: Options, Describe, Batch Rename, and Convert dialogs
 - `widgets.py`: reusable Qt widgets
 - `viewer.py`: standalone viewer window
@@ -50,7 +51,7 @@ For syntax checks:
 
 ```bash
 cd /home/lbruce/Codex-Workspace/acdsee_port
-python3 -m py_compile acdsee_classic.py browser.py dialogs.py file_ops.py image_ops.py settings.py viewer.py widgets.py
+python3 -m py_compile acdsee_classic.py browser.py dialogs.py file_ops.py image_ops.py modern_icons.py settings.py viewer.py widgets.py
 ```
 
 For a local runtime check:

@@ -72,6 +72,7 @@ Future Codex sessions should start with:
 
 - `acdsee_classic.py` contains the main browser window and same-window View Mode workflow.
 - `settings.py` contains persisted settings, app constants, keyboard shortcut helpers, and color schemes.
+- `modern_icons.py` contains the modern branch's high-contrast icon drawing helpers.
 - `dialogs.py` contains Options, Describe, Batch Rename, and Convert dialogs.
 - `widgets.py` contains reusable Qt widgets such as the image label and file-list table.
 - `viewer.py` contains the standalone image viewer window used by print/viewer-adjacent flows.

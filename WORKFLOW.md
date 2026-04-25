@@ -17,7 +17,7 @@ sed -n '1,220p' AGENT_NOTES.md
 3. Run syntax validation.
 
 ```bash
-python3 -m py_compile acdsee_classic.py browser.py dialogs.py file_ops.py image_ops.py settings.py viewer.py widgets.py
+python3 -m py_compile acdsee_classic.py browser.py dialogs.py file_ops.py image_ops.py modern_icons.py settings.py viewer.py widgets.py
 ```
 
 4. When the task affects visible behavior, run the app locally.
