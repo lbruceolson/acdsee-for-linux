@@ -8,6 +8,13 @@ This project is maintained as a local git repo so UI directions can diverge with
 - `classic-baseline`: pointer to the preserved classic version before modern UI experiments.
 - `lbruceolson/modern-design-v1`: first modernized PyQt6 design branch.
 
+Current modern branch identity:
+
+- App name: `ACDSee Modern`
+- Config profile: `acdsee-modern-v1`
+- Default theme: `Modern Studio`
+- Alternate modern theme: `Modern Graphite`
+
 ## Returning To An Older Version
 
 To return to the classic baseline:

@@ -6,11 +6,331 @@ from pathlib import Path
 from PyQt6.QtGui import QAction, QKeySequence
 
 
-APP_NAME = "ACDSee Classic"
-COLOR_SCHEMES = ["Classic", "Windows 95", "Windows Modern", "Light", "Dark", "Slate", "High Contrast"]
+APP_NAME = "ACDSee Modern"
+CONFIG_PROFILE = "acdsee-modern-v1"
+COLOR_SCHEMES = [
+    "Modern Studio",
+    "Modern Graphite",
+    "Classic",
+    "Windows 95",
+    "Windows Modern",
+    "Light",
+    "Dark",
+    "Slate",
+    "High Contrast",
+]
 
 
 def color_scheme_stylesheet(name: str) -> str:
+    if name == "Modern Studio":
+        return """
+            QMainWindow, QDialog, QWidget {
+                background: #f4f7f8;
+                color: #202326;
+                font-size: 10pt;
+            }
+            QMenuBar {
+                background: #f4f7f8;
+                color: #202326;
+                padding: 2px 6px;
+                border-bottom: 1px solid #cfd8dc;
+            }
+            QMenuBar::item {
+                background: transparent;
+                padding: 5px 9px;
+                border-radius: 5px;
+            }
+            QMenuBar::item:selected {
+                background: #e2efed;
+                color: #17362f;
+            }
+            QMenu {
+                background: #ffffff;
+                color: #202326;
+                border: 1px solid #c5d0d3;
+                padding: 6px;
+            }
+            QMenu::item {
+                padding: 6px 24px 6px 24px;
+                border-radius: 5px;
+            }
+            QMenu::item:selected {
+                background: #176b5b;
+                color: #ffffff;
+            }
+            QToolBar {
+                background: #e7edf0;
+                spacing: 5px;
+                padding: 5px;
+                border-top: 1px solid #ffffff;
+                border-bottom: 1px solid #c8d2d6;
+            }
+            QToolButton {
+                background: transparent;
+                color: #202326;
+                border: 1px solid transparent;
+                border-radius: 6px;
+                padding: 5px;
+            }
+            QToolButton:hover {
+                background: #ffffff;
+                border-color: #c3ced2;
+            }
+            QToolButton:pressed {
+                background: #d6ebe8;
+                border-color: #6ea89b;
+            }
+            QStatusBar {
+                background: #e7edf0;
+                color: #4f5a5e;
+                border-top: 1px solid #c8d2d6;
+            }
+            QSplitter::handle {
+                background: #cfd8dc;
+            }
+            QTreeView, QTableWidget, QListWidget, QLineEdit, QPlainTextEdit, QComboBox, QSpinBox {
+                background: #ffffff;
+                color: #202326;
+                border: 1px solid #c5d0d3;
+                border-radius: 6px;
+                selection-background-color: #176b5b;
+                selection-color: #ffffff;
+            }
+            QTreeView::item, QListWidget::item, QTableWidget::item {
+                padding: 4px;
+            }
+            QTreeView::item:hover, QListWidget::item:hover, QTableWidget::item:hover {
+                background: #edf5f4;
+            }
+            QTreeView::item:selected, QListWidget::item:selected, QTableWidget::item:selected {
+                background: #176b5b;
+                color: #ffffff;
+            }
+            QTableWidget {
+                alternate-background-color: #f1f5f6;
+                gridline-color: #d6e0e3;
+            }
+            QHeaderView::section {
+                background: #e1e8eb;
+                color: #303436;
+                padding: 6px 8px;
+                border: 0;
+                border-right: 1px solid #c8d2d6;
+                border-bottom: 1px solid #c8d2d6;
+            }
+            QLineEdit {
+                padding: 6px 8px;
+            }
+            QPushButton {
+                background: #ffffff;
+                color: #202326;
+                border: 1px solid #b9c5ca;
+                border-radius: 6px;
+                padding: 6px 14px;
+            }
+            QPushButton:hover {
+                background: #edf5f4;
+                border-color: #6ea89b;
+            }
+            QPushButton:pressed {
+                background: #d6ebe8;
+                border-color: #176b5b;
+            }
+            QComboBox {
+                padding: 5px 8px;
+            }
+            QComboBox::drop-down {
+                width: 22px;
+                border-left: 1px solid #c5d0d3;
+            }
+            QTabWidget::pane {
+                background: #f4f7f8;
+                border: 1px solid #c8d2d6;
+                border-radius: 6px;
+            }
+            QTabBar::tab {
+                background: #e1e8eb;
+                color: #303436;
+                padding: 7px 14px;
+                border: 1px solid #c8d2d6;
+                border-bottom: 0;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                margin-right: 2px;
+            }
+            QTabBar::tab:selected {
+                background: #ffffff;
+                color: #17362f;
+            }
+            QGroupBox {
+                border: 1px solid #c8d2d6;
+                border-radius: 6px;
+                margin-top: 12px;
+                padding: 12px 8px 8px 8px;
+                background: #f9fbfc;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 4px;
+                color: #4d5a5f;
+            }
+            QScrollBar:vertical, QScrollBar:horizontal {
+                background: #e7edf0;
+                border: 0;
+                margin: 0;
+            }
+            QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+                background: #aab8be;
+                border-radius: 5px;
+                min-height: 24px;
+                min-width: 24px;
+            }
+            QScrollBar::handle:hover {
+                background: #176b5b;
+            }
+            QScrollBar::add-line, QScrollBar::sub-line {
+                width: 0;
+                height: 0;
+            }
+        """
+    if name == "Modern Graphite":
+        return """
+            QMainWindow, QDialog, QWidget {
+                background: #22252a;
+                color: #f0eee8;
+                font-size: 10pt;
+            }
+            QMenuBar, QToolBar, QStatusBar {
+                background: #2c3036;
+                color: #f0eee8;
+                border-bottom: 1px solid #3d4249;
+            }
+            QMenuBar::item {
+                background: transparent;
+                padding: 5px 9px;
+                border-radius: 5px;
+            }
+            QMenuBar::item:selected {
+                background: #3a4b47;
+                color: #ffffff;
+            }
+            QMenu {
+                background: #2c3036;
+                color: #f0eee8;
+                border: 1px solid #505760;
+                padding: 6px;
+            }
+            QMenu::item {
+                padding: 6px 24px 6px 24px;
+                border-radius: 5px;
+            }
+            QMenu::item:selected {
+                background: #d08c45;
+                color: #111316;
+            }
+            QToolBar {
+                spacing: 5px;
+                padding: 5px;
+            }
+            QToolButton {
+                background: transparent;
+                color: #f0eee8;
+                border: 1px solid transparent;
+                border-radius: 6px;
+                padding: 5px;
+            }
+            QToolButton:hover {
+                background: #383d45;
+                border-color: #59616c;
+            }
+            QToolButton:pressed {
+                background: #d08c45;
+                color: #111316;
+            }
+            QStatusBar {
+                border-top: 1px solid #3d4249;
+                color: #c9c3b8;
+            }
+            QSplitter::handle {
+                background: #3d4249;
+            }
+            QTreeView, QTableWidget, QListWidget, QLineEdit, QPlainTextEdit, QComboBox, QSpinBox {
+                background: #17191d;
+                color: #f0eee8;
+                border: 1px solid #4a5058;
+                border-radius: 6px;
+                selection-background-color: #d08c45;
+                selection-color: #111316;
+            }
+            QTreeView::item, QListWidget::item, QTableWidget::item {
+                padding: 4px;
+            }
+            QTreeView::item:hover, QListWidget::item:hover, QTableWidget::item:hover {
+                background: #2f3838;
+            }
+            QTableWidget {
+                alternate-background-color: #1d2025;
+                gridline-color: #393e46;
+            }
+            QHeaderView::section {
+                background: #30353c;
+                color: #f0eee8;
+                padding: 6px 8px;
+                border: 0;
+                border-right: 1px solid #444a52;
+                border-bottom: 1px solid #444a52;
+            }
+            QLineEdit {
+                padding: 6px 8px;
+            }
+            QPushButton {
+                background: #30353c;
+                color: #f0eee8;
+                border: 1px solid #59616c;
+                border-radius: 6px;
+                padding: 6px 14px;
+            }
+            QPushButton:hover {
+                background: #3a414a;
+                border-color: #d08c45;
+            }
+            QPushButton:pressed {
+                background: #d08c45;
+                color: #111316;
+            }
+            QTabWidget::pane {
+                border: 1px solid #444a52;
+                border-radius: 6px;
+            }
+            QTabBar::tab {
+                background: #30353c;
+                color: #f0eee8;
+                padding: 7px 14px;
+                border: 1px solid #444a52;
+                border-bottom: 0;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                margin-right: 2px;
+            }
+            QTabBar::tab:selected {
+                background: #17191d;
+                color: #d08c45;
+            }
+            QGroupBox {
+                border: 1px solid #444a52;
+                border-radius: 6px;
+                margin-top: 12px;
+                padding: 12px 8px 8px 8px;
+                background: #252930;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 4px;
+                color: #d08c45;
+            }
+        """
     if name == "Windows 95":
         return """
             QMainWindow { background: #008080; color: #000000; }
@@ -226,7 +546,7 @@ class Settings:
     display_gamma_enabled: bool = False
     display_gamma: int = 120
     display_disable_gif_animation: bool = False
-    color_scheme: str = "Classic"
+    color_scheme: str = "Modern Studio"
     delete_no_confirmation: bool = False
     always_confirm_folder_delete: bool = True
     dont_use_recycle_bin: bool = False
@@ -254,7 +574,7 @@ class Settings:
 
 class AppStore:
     def __init__(self) -> None:
-        self.root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "acdsee-classic"
+        self.root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / CONFIG_PROFILE
         self.root.mkdir(parents=True, exist_ok=True)
         self.settings_path = self.root / "settings.json"
         self.favorites_path = self.root / "favorites.json"

@@ -2,6 +2,8 @@
 
 This is a PyQt6 prototype of the old ACDSee32/ACDSee Classic workflow based on the supplied screenshots and help captures.
 
+The `lbruceolson/modern-design-v1` branch is a modernized UI direction with a separate app identity and settings profile. The preserved classic version remains available on the `classic-baseline` branch.
+
 ## Run
 
 ```bash
@@ -14,6 +16,15 @@ Runtime dependencies already present in this workspace:
 - Python 3
 - PyQt6
 - Pillow
+
+## Modern Design Branch
+
+This branch introduces:
+
+- `ACDSee Modern` window/application identity.
+- A separate config profile at `acdsee-modern-v1`, so modern settings do not overwrite the classic prototype settings.
+- `Modern Studio` as the default appearance, plus `Modern Graphite` as a darker photo-workspace option.
+- Cleaner toolbar spacing, panel borders, hover/selection states, alternating rows, and modern preview/viewer surfaces.
 
 ## Codex Project Files
 

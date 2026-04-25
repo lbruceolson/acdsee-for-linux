@@ -71,15 +71,19 @@ class MainWindow(QMainWindow):
 
     def build_ui(self) -> None:
         self.setWindowTitle(f"{APP_NAME} - {self.current_dir.name}")
-        self.resize(1060, 740)
+        self.resize(1180, 780)
         self.toolbar = QToolBar("Toolbar")
-        self.toolbar.setIconSize(QSize(18, 18))
+        self.toolbar.setIconSize(QSize(22, 22))
+        self.toolbar.setMovable(False)
+        self.toolbar.setFloatable(False)
         self.addToolBar(self.toolbar)
         self.status = QStatusBar()
         self.setStatusBar(self.status)
         self.path_edit = QLineEdit()
+        self.path_edit.setPlaceholderText("Folder path")
         self.path_edit.returnPressed.connect(lambda: self.change_dir(Path(self.path_edit.text()).expanduser()))
         self.tree = QTreeView()
+        self.tree.setAlternatingRowColors(True)
         self.dir_model = QFileSystemModel(self)
         self.dir_model.setFilter(QDir.Filter.AllDirs | QDir.Filter.NoDotAndDotDot | QDir.Filter.Drives)
         self.dir_model.setRootPath(QDir.rootPath())
@@ -90,14 +94,16 @@ class MainWindow(QMainWindow):
         self.tree.clicked.connect(self.on_tree_clicked)
         self.favorites_list = QListWidget()
         self.favorites_list.setToolTip("Favorite folders")
+        self.favorites_list.setAlternatingRowColors(True)
         self.favorites_list.itemDoubleClicked.connect(self.on_favorite_item_activated)
         self.favorites_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.favorites_list.customContextMenuRequested.connect(self.show_favorites_context_menu)
         self.preview = QLabel("Preview")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumHeight(160)
+        self.preview.setMinimumHeight(190)
         self.preview.setStyleSheet("background: #efefef; border: 1px solid #9a9a9a;")
         self.left_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.left_splitter.setHandleWidth(2)
         self.left_splitter.addWidget(self.tree)
         self.left_splitter.addWidget(self.favorites_list)
         self.left_splitter.addWidget(self.preview)
@@ -111,6 +117,7 @@ class MainWindow(QMainWindow):
         for col, width in enumerate([280, 90, 170, 220]):
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
             self.table.setColumnWidth(col, width)
+        self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.itemSelectionChanged.connect(self.update_preview)
@@ -126,10 +133,12 @@ class MainWindow(QMainWindow):
         self.file_view_stack.addWidget(self.table)
         self.file_view_stack.addWidget(self.thumbnail_list)
         main = QSplitter(Qt.Orientation.Horizontal)
+        main.setHandleWidth(2)
         main.addWidget(self.left_splitter)
         right = QWidget()
         right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setContentsMargins(8, 8, 8, 8)
+        right_layout.setSpacing(8)
         right_layout.addWidget(self.path_edit)
         right_layout.addWidget(self.file_view_stack)
         main.addWidget(right)
@@ -143,6 +152,7 @@ class MainWindow(QMainWindow):
         self.central_stack.addWidget(self.browser_widget)
         self.central_stack.addWidget(self.view_label)
         self.setCentralWidget(self.central_stack)
+        self.status.showMessage("Ready")
 
     def make_actions(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
@@ -347,6 +357,14 @@ class MainWindow(QMainWindow):
         if app:
             app.setStyleSheet(color_scheme_stylesheet(scheme))
         preview_styles = {
+            "Modern Studio": (
+                "background: #ffffff; color: #4f5a5e; border: 1px solid #c5d0d3; "
+                "border-radius: 6px; padding: 8px;"
+            ),
+            "Modern Graphite": (
+                "background: #17191d; color: #c9c3b8; border: 1px solid #4a5058; "
+                "border-radius: 6px; padding: 8px;"
+            ),
             "Classic": "background: #efefef; color: #202020; border: 1px solid #9a9a9a;",
             "Windows 95": (
                 "background: #ffffff; color: #000000; "
@@ -364,6 +382,8 @@ class MainWindow(QMainWindow):
             "High Contrast": "background: #000000; color: #ffffff; border: 1px solid #ffffff;",
         }
         view_styles = {
+            "Modern Studio": "background: #18191b; color: #f5f2eb;",
+            "Modern Graphite": "background: #0f1114; color: #f0eee8;",
             "Classic": "background: #202020; color: #e8e8e8;",
             "Windows 95": "background: #000000; color: #ffffff;",
             "Windows Modern": "background: #101213; color: #f6f6f6;",
@@ -375,6 +395,18 @@ class MainWindow(QMainWindow):
         self.preview.setStyleSheet(preview_styles.get(scheme, preview_styles["Classic"]))
         self.view_label.setStyleSheet(view_styles.get(scheme, view_styles["Classic"]))
         thumb_styles = {
+            "Modern Studio": (
+                "QListWidget { background: #ffffff; color: #202326; border: 1px solid #c5d0d3; "
+                "border-radius: 6px; selection-background-color: #176b5b; selection-color: #ffffff; } "
+                "QListWidget::item { padding: 6px; border-radius: 5px; } "
+                "QListWidget::item:hover { background: #edf5f4; }"
+            ),
+            "Modern Graphite": (
+                "QListWidget { background: #17191d; color: #f0eee8; border: 1px solid #4a5058; "
+                "border-radius: 6px; selection-background-color: #d08c45; selection-color: #111316; } "
+                "QListWidget::item { padding: 6px; border-radius: 5px; } "
+                "QListWidget::item:hover { background: #2f3838; }"
+            ),
             "Classic": "QListWidget { background: #ffffff; color: #202020; border: 1px solid #9a9a9a; }",
             "Windows 95": "QListWidget { background: #ffffff; color: #000000; selection-background-color: #000080; selection-color: #ffffff; }",
             "Windows Modern": "QListWidget { background: #fbfbfb; color: #101010; selection-background-color: #071a78; selection-color: #ffffff; }",

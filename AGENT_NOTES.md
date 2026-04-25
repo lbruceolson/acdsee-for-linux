@@ -6,6 +6,8 @@ Fast handoff for Codex sessions working on the ACDSee Classic Linux Port Prototy
 
 `acdsee_port` is a Python/PyQt6 prototype of a classic ACDSee-style image browser and viewer for Linux. It is currently a local workstation project, not a packaged application.
 
+This branch, `lbruceolson/modern-design-v1`, is the first modernized design version. The classic prototype has been preserved on the `classic-baseline` branch.
+
 The goal is to recreate the old ACDSee Classic workflow with practical Linux behavior:
 
 - Browse folders and image files quickly.
@@ -29,6 +31,13 @@ The app already includes:
 - Options dialog with multiple classic categories.
 - Appearance themes, including classic and Windows-like schemes.
 - Linux-friendly shell/open-with behavior.
+
+Modern branch additions:
+
+- App/window identity is `ACDSee Modern`.
+- Default appearance is `Modern Studio`.
+- Alternate dark appearance is `Modern Graphite`.
+- Settings are stored under the `acdsee-modern-v1` config profile to keep this branch separate from the classic version.
 
 ## Project Layout
 
