@@ -167,6 +167,127 @@ def _refresh_pixmap(disabled: bool = False) -> QPixmap:
     return pixmap
 
 
+def _arrow_pixmap(direction: str, disabled: bool = False) -> QPixmap:
+    pixmap, painter = _pixmap()
+    stroke = QColor("#176b5b" if not disabled else "#76848a")
+    fill = QColor("#d6ebe8" if not disabled else "#c4ccd0")
+    painter.setPen(_pen(stroke.name(), 4))
+    painter.setBrush(fill)
+    if direction == "left":
+        points = [QPointF(14, 32), QPointF(35, 13), QPointF(35, 24), QPointF(52, 24), QPointF(52, 40), QPointF(35, 40), QPointF(35, 51)]
+    else:
+        points = [QPointF(50, 32), QPointF(29, 13), QPointF(29, 24), QPointF(12, 24), QPointF(12, 40), QPointF(29, 40), QPointF(29, 51)]
+    painter.drawPolygon(QPolygonF(points))
+    painter.end()
+    return pixmap
+
+
+def _browse_pixmap(disabled: bool = False) -> QPixmap:
+    pixmap, painter = _pixmap()
+    stroke = QColor("#176b5b" if not disabled else "#76848a")
+    fill = QColor("#ffffff" if not disabled else "#c4ccd0")
+    accent = QColor("#f2b84b" if not disabled else "#9aa6ac")
+    painter.setPen(_pen(stroke.name(), 5))
+    painter.setBrush(fill)
+    painter.drawRoundedRect(QRectF(13, 13, 38, 38), 5, 5)
+    painter.setPen(_pen(stroke.name(), 3))
+    for y in [23, 32, 41]:
+        painter.drawLine(QPointF(26, y), QPointF(43, y))
+        painter.setBrush(accent)
+        painter.drawEllipse(QRectF(18, y - 3, 6, 6))
+    painter.end()
+    return pixmap
+
+
+def _zoom_pixmap(kind: str, disabled: bool = False) -> QPixmap:
+    pixmap, painter = _pixmap()
+    stroke = QColor("#265a70" if not disabled else "#647177")
+    accent = QColor("#176b5b" if not disabled else "#87949a")
+    painter.setPen(_pen(stroke.name(), 4))
+    painter.setBrush(QColor("#ffffff" if not disabled else "#c4ccd0"))
+    painter.drawEllipse(QRectF(12, 11, 31, 31))
+    painter.drawLine(QPointF(37, 38), QPointF(53, 54))
+    painter.setPen(_pen(accent.name(), 4))
+    if kind == "in":
+        painter.drawLine(QPointF(21, 27), QPointF(34, 27))
+        painter.drawLine(QPointF(27.5, 20.5), QPointF(27.5, 33.5))
+    elif kind == "out":
+        painter.drawLine(QPointF(21, 27), QPointF(34, 27))
+    elif kind == "fit":
+        painter.drawRect(QRectF(20, 20, 16, 14))
+        painter.drawLine(QPointF(17, 17), QPointF(23, 17))
+        painter.drawLine(QPointF(17, 17), QPointF(17, 23))
+        painter.drawLine(QPointF(38, 17), QPointF(32, 17))
+        painter.drawLine(QPointF(38, 17), QPointF(38, 23))
+        painter.drawLine(QPointF(17, 37), QPointF(23, 37))
+        painter.drawLine(QPointF(17, 37), QPointF(17, 31))
+        painter.drawLine(QPointF(38, 37), QPointF(32, 37))
+        painter.drawLine(QPointF(38, 37), QPointF(38, 31))
+    else:
+        painter.drawText(QRectF(18, 17, 20, 20), Qt.AlignmentFlag.AlignCenter, "1")
+    painter.end()
+    return pixmap
+
+
+def _fullscreen_pixmap(disabled: bool = False) -> QPixmap:
+    pixmap, painter = _pixmap()
+    stroke = QColor("#265a70" if not disabled else "#647177")
+    painter.setPen(_pen(stroke.name(), 5))
+    painter.drawLine(QPointF(14, 25), QPointF(14, 14))
+    painter.drawLine(QPointF(14, 14), QPointF(25, 14))
+    painter.drawLine(QPointF(39, 14), QPointF(50, 14))
+    painter.drawLine(QPointF(50, 14), QPointF(50, 25))
+    painter.drawLine(QPointF(50, 39), QPointF(50, 50))
+    painter.drawLine(QPointF(50, 50), QPointF(39, 50))
+    painter.drawLine(QPointF(25, 50), QPointF(14, 50))
+    painter.drawLine(QPointF(14, 50), QPointF(14, 39))
+    painter.end()
+    return pixmap
+
+
+def _play_pixmap(disabled: bool = False) -> QPixmap:
+    pixmap, painter = _pixmap()
+    stroke = QColor("#176b5b" if not disabled else "#76848a")
+    fill = QColor("#42a85f" if not disabled else "#9aa6ac")
+    painter.setPen(_pen(stroke.name(), 4))
+    painter.setBrush(fill)
+    painter.drawPolygon(QPolygonF([QPointF(21, 13), QPointF(21, 51), QPointF(50, 32)]))
+    painter.end()
+    return pixmap
+
+
+def _rotate_pixmap(direction: str, disabled: bool = False) -> QPixmap:
+    pixmap, painter = _pixmap()
+    stroke = QColor("#176b5b" if not disabled else "#76848a")
+    painter.setPen(_pen(stroke.name(), 5))
+    if direction == "left":
+        painter.drawArc(QRectF(16, 15, 35, 35), 45 * 16, 270 * 16)
+        painter.drawPolyline(QPolygonF([QPointF(17, 17), QPointF(16, 32), QPointF(30, 27)]))
+    else:
+        painter.drawArc(QRectF(13, 15, 35, 35), -135 * 16, 270 * 16)
+        painter.drawPolyline(QPolygonF([QPointF(47, 17), QPointF(48, 32), QPointF(34, 27)]))
+    painter.end()
+    return pixmap
+
+
+def _flip_pixmap(axis: str, disabled: bool = False) -> QPixmap:
+    pixmap, painter = _pixmap()
+    stroke = QColor("#265a70" if not disabled else "#647177")
+    fill = QColor("#d9f0ff" if not disabled else "#c4ccd0")
+    painter.setPen(_pen(stroke.name(), 4))
+    painter.setBrush(fill)
+    if axis == "horizontal":
+        painter.drawPolygon(QPolygonF([QPointF(10, 17), QPointF(29, 32), QPointF(10, 47)]))
+        painter.drawPolygon(QPolygonF([QPointF(54, 17), QPointF(35, 32), QPointF(54, 47)]))
+        painter.drawLine(QPointF(32, 12), QPointF(32, 52))
+    else:
+        painter.drawPolygon(QPolygonF([QPointF(17, 10), QPointF(32, 29), QPointF(47, 10)]))
+        painter.drawPolygon(QPolygonF([QPointF(17, 54), QPointF(32, 35), QPointF(47, 54)]))
+        painter.drawLine(QPointF(12, 32), QPointF(52, 32))
+    painter.end()
+    return pixmap
+
+
 def _settings_pixmap(disabled: bool = False) -> QPixmap:
     pixmap, painter = _pixmap()
     stroke = QColor("#265a70" if not disabled else "#647177")
@@ -245,6 +366,19 @@ _ICON_FACTORIES = {
     "document-print": _print_pixmap,
     "document-page-setup": _print_pixmap,
     "view-refresh": _refresh_pixmap,
+    "go-previous": lambda disabled=False: _arrow_pixmap("left", disabled),
+    "go-next": lambda disabled=False: _arrow_pixmap("right", disabled),
+    "view-list-details": _browse_pixmap,
+    "zoom-in": lambda disabled=False: _zoom_pixmap("in", disabled),
+    "zoom-out": lambda disabled=False: _zoom_pixmap("out", disabled),
+    "zoom-original": lambda disabled=False: _zoom_pixmap("original", disabled),
+    "zoom-fit-best": lambda disabled=False: _zoom_pixmap("fit", disabled),
+    "view-fullscreen": _fullscreen_pixmap,
+    "media-playback-start": _play_pixmap,
+    "object-rotate-left": lambda disabled=False: _rotate_pixmap("left", disabled),
+    "object-rotate-right": lambda disabled=False: _rotate_pixmap("right", disabled),
+    "object-flip-horizontal": lambda disabled=False: _flip_pixmap("horizontal", disabled),
+    "object-flip-vertical": lambda disabled=False: _flip_pixmap("vertical", disabled),
     "preferences-system": _settings_pixmap,
     "help-about": _info_pixmap,
     "help-contents": _info_pixmap,

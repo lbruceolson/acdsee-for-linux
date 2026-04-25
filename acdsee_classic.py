@@ -282,7 +282,7 @@ class MainWindow(QMainWindow):
 
     def make_view_mode_actions(self) -> None:
         specs = [
-            ("browse", "&Browse Mode", Qt.Key.Key_Escape, self.exit_view_mode, "go-previous"),
+            ("browse", "&Browse Mode", Qt.Key.Key_Escape, self.exit_view_mode, "view-list-details"),
             ("previous", "&Previous", Qt.Key.Key_PageUp, self.previous_view_image, "go-previous"),
             ("next", "&Next", Qt.Key.Key_PageDown, self.next_view_image, "go-next"),
             ("zoom_in", "Zoom &in", ["+", "="], lambda: self.set_view_zoom(self.image_zoom * 1.25), "zoom-in"),
