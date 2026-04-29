@@ -58,6 +58,7 @@ class MainWindow(QMainWindow):
         self.image_index = 0
         self.image_pixmap = QPixmap()
         self.image_zoom = 1.0
+        self.view_zoom_before_selection = 1.0
         self.view_source_rect = QRect()
         self.view_selection_start = QPoint()
         self.view_selection_rect = QRect()
@@ -313,7 +314,7 @@ class MainWindow(QMainWindow):
             self.view_actions[name] = action
 
     def run_view_action(self, callback) -> None:
-        self.clear_view_selection()
+        self.reset_temporary_view_zoom(render=True)
         callback()
 
     def set_view_actions_enabled(self, enabled: bool) -> None:
@@ -732,6 +733,7 @@ class MainWindow(QMainWindow):
         self.image_pixmap = QPixmap(str(path))
         self.clear_view_selection()
         self.view_source_rect = QRect()
+        self.view_zoom_before_selection = self.image_zoom
         self.apply_view_auto_window_size()
         if self.store.settings.viewer_fit_window:
             self.fit_view_image()
@@ -854,13 +856,27 @@ class MainWindow(QMainWindow):
         self.view_selection_rect = QRect()
         self.view_label.clear_selection_rect()
 
+    def reset_temporary_view_zoom(self, render: bool = True) -> None:
+        self.clear_view_selection()
+        if self.view_source_rect.isNull():
+            return
+        self.view_source_rect = QRect()
+        if not render:
+            self.image_zoom = self.view_zoom_before_selection
+            return
+        if self.store.settings.viewer_fit_window:
+            self.fit_view_image()
+        else:
+            self.image_zoom = self.view_zoom_before_selection
+            self.render_view_image()
+
     def zoom_to_view_selection(self) -> None:
         source_rect = self.label_selection_to_source_rect(self.view_selection_rect)
         self.clear_view_selection()
         if source_rect.isNull():
             return
+        self.view_zoom_before_selection = self.image_zoom
         self.view_source_rect = source_rect
-        self.store.settings.viewer_fit_window = False
         available = self.view_label.size() - QSize(12, 12)
         self.image_zoom = min(available.width() / source_rect.width(), available.height() / source_rect.height())
         self.render_view_image()
@@ -868,7 +884,7 @@ class MainWindow(QMainWindow):
     def next_view_image(self) -> None:
         if not self.image_files:
             return
-        self.clear_view_selection()
+        self.reset_temporary_view_zoom(render=False)
         if self.store.settings.slide_sequence == "reverse":
             self.previous_view_image()
             return
@@ -887,7 +903,7 @@ class MainWindow(QMainWindow):
     def previous_view_image(self) -> None:
         if not self.image_files:
             return
-        self.clear_view_selection()
+        self.reset_temporary_view_zoom(render=False)
         if self.image_index == 0 and not self.store.settings.slide_wrap:
             self.slide_timer.stop()
             return
@@ -897,14 +913,14 @@ class MainWindow(QMainWindow):
     def go_to_view_image(self, index: int) -> None:
         if not self.image_files:
             return
-        self.clear_view_selection()
+        self.reset_temporary_view_zoom(render=False)
         self.image_index = max(0, min(index, len(self.image_files) - 1))
         self.load_view_image()
 
     def scroll_view_images(self, steps: int) -> None:
         if not self.image_files or steps == 0:
             return
-        self.clear_view_selection()
+        self.reset_temporary_view_zoom(render=False)
         self.image_index = (self.image_index + steps) % len(self.image_files)
         self.load_view_image()
 
@@ -952,12 +968,12 @@ class MainWindow(QMainWindow):
                 event.accept()
                 return True
             if event.type() == QEvent.Type.MouseButtonDblClick:
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=True)
                 self.exit_view_mode()
                 event.accept()
                 return True
             if event.type() == QEvent.Type.Wheel:
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=False)
                 self.wheelEvent(event)
                 return event.isAccepted()
             if event.type() == QEvent.Type.KeyPress:
@@ -968,33 +984,33 @@ class MainWindow(QMainWindow):
     def keyPressEvent(self, event) -> None:
         if self.mode == "view":
             if event.key() in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=True)
                 self.set_view_zoom(self.image_zoom * 1.25)
                 event.accept()
                 return
             if event.key() == Qt.Key.Key_Minus:
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=True)
                 self.set_view_zoom(self.image_zoom / 1.25)
                 event.accept()
                 return
             if event.key() == Qt.Key.Key_0:
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=False)
                 self.view_source_rect = QRect()
                 self.set_view_zoom(1.0)
                 event.accept()
                 return
             if event.key() == Qt.Key.Key_Escape:
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=True)
                 self.exit_view_mode()
                 event.accept()
                 return
             if event.key() == Qt.Key.Key_Home:
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=False)
                 self.go_to_view_image(0)
                 event.accept()
                 return
             if event.key() == Qt.Key.Key_End:
-                self.clear_view_selection()
+                self.reset_temporary_view_zoom(render=False)
                 self.go_to_view_image(len(self.image_files) - 1)
                 event.accept()
                 return
@@ -1053,7 +1069,7 @@ class MainWindow(QMainWindow):
     def show_view_mode_context_menu(self, position: QPoint) -> None:
         if self.mode != "view":
             return
-        self.clear_view_selection()
+        self.reset_temporary_view_zoom(render=True)
         menu = QMenu(self)
         for name in ["browse", "previous", "next", "slideshow", "fullscreen"]:
             menu.addAction(self.view_actions[name])
