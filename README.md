@@ -48,6 +48,7 @@ Future Codex sessions should start with:
 - Browse Mode right-click context menu for common file actions, plus favorite-folder removal from the favorites pane.
 - Same-window View Mode entered by double-clicking an image or using View > View Mode. The image fills the main window, viewer commands are available through keyboard shortcuts, the toolbar, and a right-click context menu, and Esc or double-clicking the image pane returns to Browse Mode.
 - View Mode mouse wheel navigation through current-directory images, wrapping from bottom to top; Home/End jump to first/last image.
+- View Mode rectangular mouse selection: drag on the image, release to keep the selection, then click inside it to zoom into that region; click outside or run another viewer operation to clear it.
 - Batch conversion to JPEG, PNG, BMP, GIF, TIFF, and WEBP.
 - Batch rename using a numbered pattern.
 - JPEG rotate/flip operations.
