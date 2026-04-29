@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import random
 import re
 import shlex
@@ -1437,6 +1438,8 @@ def main() -> int:
     app.setApplicationName(APP_NAME)
     window = MainWindow()
     window.show()
+    if os.environ.get("ACDSEE_SMOKE_TEST") == "1":
+        QTimer.singleShot(250, app.quit)
     return app.exec()
 
 
