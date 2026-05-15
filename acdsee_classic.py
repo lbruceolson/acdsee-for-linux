@@ -7,8 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QDir, QEvent, QFileInfo, QPoint, QRect, QSize, Qt, QTimer, QUrl
-from PyQt6.QtGui import QAction, QCursor, QDesktopServices, QFileSystemModel, QIcon, QKeySequence, QPixmap
+from PyQt6.QtCore import QByteArray, QDir, QEvent, QFileInfo, QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl
+from PyQt6.QtGui import QAction, QCursor, QDesktopServices, QFileSystemModel, QIcon, QKeySequence, QMovie, QPixmap
 from PyQt6.QtPrintSupport import QPrintDialog, QPrinter
 from PyQt6.QtWidgets import (
     QApplication,
@@ -38,9 +38,9 @@ from PyQt6.QtWidgets import (
 from browser import visible_entries as list_visible_entries
 from dialogs import BatchRenameDialog, ConvertDialog, DescriptionDialog, OptionsDialog
 from file_ops import copy_or_move_path, delete_path, unique_destination
-from image_ops import convert_image, file_size_text, flip_image, image_properties, is_image, rotate_image
+from image_ops import convert_image, file_size_text, flip_image, image_properties, is_animated_gif, is_image, rotate_image
 from modern_icons import ModernFileIconProvider, modern_file_icon, modern_icon
-from settings import APP_NAME, AppStore, apply_shortcut, color_scheme_stylesheet
+from settings import APP_NAME, AppStore, Settings, apply_shortcut, color_scheme_stylesheet
 from viewer import ViewerWindow
 from widgets import FileListTable, ImageLabel, ThumbnailList
 
@@ -49,22 +49,25 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.store = AppStore()
-        self.current_dir = Path(self.store.settings.startup_path).expanduser()
-        if not self.current_dir.exists():
-            self.current_dir = Path.home()
+        self.current_dir = self.startup_directory(self.store.settings)
         self.clipboard_paths: list[Path] = []
         self.clipboard_cut = False
         self.mode = "browse"
         self.image_files: list[Path] = []
         self.image_index = 0
         self.image_pixmap = QPixmap()
+        self.gif_movie: QMovie | None = None
+        self.preview_gif_movie: QMovie | None = None
         self.image_zoom = 1.0
         self.view_zoom_before_selection = 1.0
         self.view_source_rect = QRect()
         self.view_selection_start = QPoint()
         self.view_selection_rect = QRect()
         self.view_selecting = False
+        self.view_panning = False
+        self.view_pan_last_pos = QPoint()
         self.last_browse_selection: str | None = None
+        self.thumbnail_icons_loaded = False
         self.slide_timer = QTimer(self)
         self.slide_timer.timeout.connect(self.next_view_image)
         self.browser_toolbar_actions: list[QAction] = []
@@ -73,7 +76,15 @@ class MainWindow(QMainWindow):
         self.build_ui()
         self.make_actions()
         self.apply_settings()
-        self.change_dir(self.current_dir)
+        self.change_dir(self.current_dir, remember=False)
+
+    @staticmethod
+    def startup_directory(settings: Settings) -> Path:
+        if settings.start_most_recent_folder:
+            recent = Path(settings.startup_path).expanduser()
+            if recent.exists() and recent.is_dir():
+                return recent.resolve()
+        return Path.home()
 
     def build_ui(self) -> None:
         self.setWindowTitle(f"{APP_NAME} - {self.current_dir.name}")
@@ -153,6 +164,7 @@ class MainWindow(QMainWindow):
         main.setSizes([365, 695])
         self.browser_widget = main
         self.view_label = ImageLabel()
+        self.view_label.setMouseTracking(True)
         self.view_label.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view_label.customContextMenuRequested.connect(self.show_view_mode_context_menu)
         self.view_label.installEventFilter(self)
@@ -181,7 +193,7 @@ class MainWindow(QMainWindow):
         edit_menu.addSeparator()
         self.select_all_action = self.add_action(edit_menu, "Select &All Files", QKeySequence.StandardKey.SelectAll, self.table.selectAll, "edit-select-all")
         edit_menu.addSeparator()
-        self.copy_to_action = self.add_action(edit_menu, "Copy &to...", "Ctrl+C", lambda: self.copy_or_move_to(False), "go-jump")
+        self.copy_to_action = self.add_action(edit_menu, "Copy &to...", "Ctrl+Shift+C", lambda: self.copy_or_move_to(False), "go-jump")
         self.move_to_action = self.add_action(edit_menu, "&Move to...", "Alt+M", lambda: self.copy_or_move_to(True), "go-next")
         self.rename_action = self.add_action(edit_menu, "&Rename", Qt.Key.Key_F2, self.rename_file, "edit-rename")
         self.describe_action = self.add_action(edit_menu, "&Describe...", "Ctrl+D", self.describe_file, "document-properties")
@@ -442,6 +454,7 @@ class MainWindow(QMainWindow):
                 self.thumbnail_list.apply_icon_layout(max(48, base_width // 2), max(36, base_height // 2), max(2, border // 2), compact=True)
             else:
                 self.thumbnail_list.apply_icon_layout(base_width, base_height, border)
+            self.load_thumbnail_icons()
         else:
             self.file_view_stack.setCurrentWidget(self.table)
             if mode == "list":
@@ -464,7 +477,7 @@ class MainWindow(QMainWindow):
         if path.is_dir():
             self.change_dir(path)
 
-    def change_dir(self, path: Path) -> None:
+    def change_dir(self, path: Path, remember: bool = True) -> None:
         path = path.expanduser().resolve()
         if not path.exists() or not path.is_dir():
             QMessageBox.warning(self, "Open", f"Folder does not exist:\n{path}")
@@ -474,6 +487,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} - {path.name}")
         self.tree.setCurrentIndex(self.dir_model.index(str(path)))
         self.refresh()
+        if remember:
+            self.store.settings.startup_path = str(path)
+            self.store.save_settings()
 
     def visible_entries(self) -> list[Path]:
         entries = list_visible_entries(
@@ -550,12 +566,23 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         entries = self.visible_entries()
         selection_before = self.current_browse_selection_path()
-        self.table.setRowCount(0)
-        self.thumbnail_list.clear()
-        if self.current_dir.parent != self.current_dir:
-            self.add_row(self.current_dir.parent)
-        for path in entries:
-            self.add_row(path)
+        self.thumbnail_icons_loaded = False
+        self.table.setUpdatesEnabled(False)
+        self.thumbnail_list.setUpdatesEnabled(False)
+        self.table.blockSignals(True)
+        self.thumbnail_list.blockSignals(True)
+        try:
+            self.table.setRowCount(0)
+            self.thumbnail_list.clear()
+            if self.current_dir.parent != self.current_dir:
+                self.add_row(self.current_dir.parent)
+            for path in entries:
+                self.add_row(path)
+        finally:
+            self.table.blockSignals(False)
+            self.thumbnail_list.blockSignals(False)
+            self.table.setUpdatesEnabled(True)
+            self.thumbnail_list.setUpdatesEnabled(True)
         image_count = sum(1 for p in entries if is_image(p))
         total_size = sum(p.stat().st_size for p in entries if p.is_file())
         self.status.showMessage(f"Total {len(entries)} items ({image_count} images, {total_size / (1024 * 1024):.1f} MB)")
@@ -588,11 +615,26 @@ class MainWindow(QMainWindow):
         thumb_item = QListWidgetItem(modern_file_icon(info), name)
         thumb_item.setData(Qt.ItemDataRole.UserRole, str(path))
         thumb_item.setToolTip(str(path))
-        if path.is_file() and is_image(path):
-            pixmap = QPixmap(str(path))
-            if not pixmap.isNull():
-                thumb_item.setIcon(QIcon(pixmap))
         self.thumbnail_list.addItem(thumb_item)
+
+    def load_thumbnail_icons(self) -> None:
+        if self.thumbnail_icons_loaded:
+            return
+        self.thumbnail_icons_loaded = True
+        self.thumbnail_list.setUpdatesEnabled(False)
+        try:
+            for index in range(self.thumbnail_list.count()):
+                item = self.thumbnail_list.item(index)
+                if not item:
+                    continue
+                path = Path(item.data(Qt.ItemDataRole.UserRole))
+                if not path.is_file() or not is_image(path):
+                    continue
+                pixmap = QPixmap(str(path))
+                if not pixmap.isNull():
+                    item.setIcon(QIcon(pixmap))
+        finally:
+            self.thumbnail_list.setUpdatesEnabled(True)
 
     def is_parent_row(self, row: int) -> bool:
         item = self.table.item(row, 0)
@@ -629,13 +671,40 @@ class MainWindow(QMainWindow):
     def update_preview(self) -> None:
         path = self.selected_path()
         if path and path.is_file() and is_image(path):
+            if self.should_animate_preview_gif(path):
+                self.start_preview_gif_movie(path)
+                self.status.showMessage(f"{path.name}  {file_size_text(path)}  {image_properties(path)}")
+                return
+            self.stop_preview_gif_movie()
             pixmap = QPixmap(str(path))
             scaled = pixmap.scaled(self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
             self.preview.setPixmap(scaled)
             self.status.showMessage(f"{path.name}  {file_size_text(path)}  {image_properties(path)}")
         else:
+            self.stop_preview_gif_movie()
             self.preview.setPixmap(QPixmap())
             self.preview.setText("Preview")
+
+    def should_animate_preview_gif(self, path: Path) -> bool:
+        return not self.store.settings.display_disable_gif_animation and is_animated_gif(path)
+
+    def start_preview_gif_movie(self, path: Path) -> None:
+        if self.preview_gif_movie is None or Path(self.preview_gif_movie.fileName()) != path:
+            self.stop_preview_gif_movie()
+            self.preview_gif_movie = QMovie(str(path))
+            self.preview.setMovie(self.preview_gif_movie)
+        preview_size = self.preview.size()
+        scaled_size = QSize(max(1, preview_size.width()), max(1, preview_size.height()))
+        self.preview_gif_movie.setScaledSize(scaled_size)
+        self.preview.setText("")
+        if self.preview_gif_movie.state() != QMovie.MovieState.Running:
+            self.preview_gif_movie.start()
+
+    def stop_preview_gif_movie(self) -> None:
+        if self.preview_gif_movie is not None:
+            self.preview_gif_movie.stop()
+            self.preview_gif_movie = None
+        self.preview.setMovie(None)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -706,6 +775,8 @@ class MainWindow(QMainWindow):
             return
         self.save_view_window_geometry()
         self.slide_timer.stop()
+        self.view_panning = False
+        self.view_label.setCursor(Qt.CursorShape.ArrowCursor)
         if self.isFullScreen():
             self.showNormal()
         self.mode = "browse"
@@ -731,7 +802,9 @@ class MainWindow(QMainWindow):
         if not path:
             self.view_label.setText("No image")
             return
+        self.stop_view_gif_movie()
         self.image_pixmap = QPixmap(str(path))
+        self.view_label.reset_pan()
         self.clear_view_selection()
         self.view_source_rect = QRect()
         self.view_zoom_before_selection = self.image_zoom
@@ -795,13 +868,49 @@ class MainWindow(QMainWindow):
 
     def render_view_image(self) -> None:
         if self.image_pixmap.isNull():
+            self.stop_view_gif_movie()
             self.view_label.setPixmap(QPixmap())
             self.view_label.setText("Cannot load image")
             return
         source = self.current_view_source_pixmap()
         size = source.size() * self.image_zoom
+        if self.should_animate_current_view_gif():
+            self.start_view_gif_movie(size)
+            return
+        self.stop_view_gif_movie()
         scaled = source.scaled(size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         self.view_label.setPixmap(scaled)
+        self.update_view_pan_cursor()
+
+    def should_animate_current_view_gif(self) -> bool:
+        path = self.current_view_path()
+        return bool(
+            path
+            and self.view_source_rect.isNull()
+            and not self.store.settings.display_disable_gif_animation
+            and is_animated_gif(path)
+        )
+
+    def start_view_gif_movie(self, size: QSize) -> None:
+        path = self.current_view_path()
+        if not path:
+            return
+        scaled_size = QSize(max(1, int(size.width())), max(1, int(size.height())))
+        if self.gif_movie is None:
+            self.gif_movie = QMovie(str(path))
+            self.view_label.setMovie(self.gif_movie)
+        self.gif_movie.setScaledSize(scaled_size)
+        self.view_label.setText("")
+        if self.gif_movie.state() != QMovie.MovieState.Running:
+            self.gif_movie.start()
+        self.update_view_pan_cursor()
+
+    def stop_view_gif_movie(self) -> None:
+        if self.gif_movie is not None:
+            self.gif_movie.stop()
+            self.gif_movie = None
+        self.view_label.setMovie(None)
+        self.update_view_pan_cursor()
 
     def fit_view_image(self) -> None:
         if self.image_pixmap.isNull():
@@ -811,6 +920,7 @@ class MainWindow(QMainWindow):
         available = self.view_label.size() - QSize(12, 12)
         fit_zoom = min(available.width() / source.width(), available.height() / source.height())
         self.image_zoom = fit_zoom if self.store.settings.viewer_zoom_to_fit else min(fit_zoom, 1.0)
+        self.view_label.reset_pan()
         self.render_view_image()
 
     def set_view_zoom(self, zoom: float) -> None:
@@ -819,18 +929,26 @@ class MainWindow(QMainWindow):
         self.image_zoom = max(0.05, min(zoom, 8.0))
         self.render_view_image()
 
+    def update_view_pan_cursor(self, position: QPoint | None = None) -> None:
+        if self.mode != "view":
+            self.view_label.setCursor(Qt.CursorShape.ArrowCursor)
+            return
+        if self.view_panning:
+            self.view_label.setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
+        position = position if position is not None else self.view_label.mapFromGlobal(QCursor.pos())
+        if self.view_label.can_pan() and self.view_label.pixmap_rect().contains(position):
+            self.view_label.setCursor(Qt.CursorShape.OpenHandCursor)
+        else:
+            self.view_label.setCursor(Qt.CursorShape.ArrowCursor)
+
     def current_view_source_pixmap(self) -> QPixmap:
         if not self.view_source_rect.isNull():
             return self.image_pixmap.copy(self.view_source_rect)
         return self.image_pixmap
 
     def current_displayed_pixmap_rect(self) -> QRect:
-        pixmap = self.view_label.pixmap()
-        if not pixmap or pixmap.isNull():
-            return QRect()
-        x = (self.view_label.width() - pixmap.width()) // 2
-        y = (self.view_label.height() - pixmap.height()) // 2
-        return QRect(x, y, pixmap.width(), pixmap.height())
+        return self.view_label.pixmap_rect()
 
     def label_selection_to_source_rect(self, label_rect: QRect) -> QRect:
         displayed = self.current_displayed_pixmap_rect()
@@ -942,21 +1060,41 @@ class MainWindow(QMainWindow):
     def eventFilter(self, watched, event) -> bool:
         if watched is self.view_label and self.mode == "view":
             if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+                position = event.position().toPoint()
                 if not self.view_selection_rect.isNull():
-                    if self.view_selection_rect.contains(event.position().toPoint()):
+                    if self.view_selection_rect.contains(position):
                         self.zoom_to_view_selection()
                     else:
                         self.clear_view_selection()
                     event.accept()
                     return True
+                if self.view_label.can_pan() and self.view_label.pixmap_rect().contains(position):
+                    self.view_panning = True
+                    self.view_pan_last_pos = position
+                    self.update_view_pan_cursor(position)
+                    event.accept()
+                    return True
                 self.view_selecting = True
-                self.view_selection_start = event.position().toPoint()
+                self.view_selection_start = position
                 self.view_selection_rect = QRect(self.view_selection_start, self.view_selection_start)
                 event.accept()
                 return True
+            if event.type() == QEvent.Type.MouseMove and self.view_panning:
+                position = event.position().toPoint()
+                self.view_label.pan_by(position - self.view_pan_last_pos)
+                self.view_pan_last_pos = position
+                event.accept()
+                return True
+            if event.type() == QEvent.Type.MouseMove and not self.view_selecting:
+                self.update_view_pan_cursor(event.position().toPoint())
             if event.type() == QEvent.Type.MouseMove and self.view_selecting:
                 self.view_selection_rect = QRect(self.view_selection_start, event.position().toPoint()).normalized()
                 self.view_label.set_selection_rect(self.view_selection_rect)
+                event.accept()
+                return True
+            if event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton and self.view_panning:
+                self.view_panning = False
+                self.update_view_pan_cursor(event.position().toPoint())
                 event.accept()
                 return True
             if event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton and self.view_selecting:
@@ -980,6 +1118,8 @@ class MainWindow(QMainWindow):
             if event.type() == QEvent.Type.KeyPress:
                 self.keyPressEvent(event)
                 return event.isAccepted()
+            if event.type() == QEvent.Type.Leave and not self.view_panning:
+                self.update_view_pan_cursor(QPoint(-1, -1))
         return super().eventFilter(watched, event)
 
     def keyPressEvent(self, event) -> None:
@@ -1148,20 +1288,61 @@ class MainWindow(QMainWindow):
             self.refresh()
 
     def copy_files(self) -> None:
-        self.clipboard_paths = self.selected_paths()
+        self.set_file_clipboard(self.selected_paths(), cut=False)
         self.clipboard_cut = False
 
     def cut_files(self) -> None:
-        self.clipboard_paths = self.selected_paths()
+        self.set_file_clipboard(self.selected_paths(), cut=True)
         self.clipboard_cut = True
 
     def paste_files(self) -> None:
-        for src in self.clipboard_paths:
-            dst = self.resolve_duplicate_target(src, self.current_dir / src.name)
+        paths, cut = self.file_clipboard_contents()
+        if not paths:
+            return
+        pasted = False
+        for src in paths:
+            if not src.exists():
+                continue
+            dst = self.resolve_duplicate_target(src, self.current_dir / src.name, move=cut)
             if dst:
-                copy_or_move_path(src, dst, self.clipboard_cut)
-        self.clipboard_paths = [] if self.clipboard_cut else self.clipboard_paths
-        self.refresh()
+                copy_or_move_path(src, dst, cut)
+                pasted = True
+        if pasted:
+            if cut:
+                QApplication.clipboard().clear()
+                self.clipboard_paths = []
+                self.clipboard_cut = False
+            self.refresh()
+
+    def set_file_clipboard(self, paths: list[Path], cut: bool = False) -> None:
+        paths = [path for path in paths if path.exists()]
+        if not paths:
+            return
+        mime = QMimeData()
+        urls = [QUrl.fromLocalFile(str(path)) for path in paths]
+        mime.setUrls(urls)
+        mime.setText("\n".join(str(path) for path in paths))
+        mime.setData("application/x-kde-cutselection", QByteArray(b"1" if cut else b"0"))
+        gnome_lines = ["cut" if cut else "copy", *[url.toString() for url in urls]]
+        mime.setData("x-special/gnome-copied-files", QByteArray("\n".join(gnome_lines).encode("utf-8")))
+        QApplication.clipboard().setMimeData(mime)
+        self.clipboard_paths = paths
+        self.clipboard_cut = cut
+
+    def file_clipboard_contents(self) -> tuple[list[Path], bool]:
+        mime = QApplication.clipboard().mimeData()
+        paths: list[Path] = []
+        cut = False
+        if mime.hasFormat("x-special/gnome-copied-files"):
+            lines = bytes(mime.data("x-special/gnome-copied-files")).decode("utf-8", errors="replace").splitlines()
+            if lines:
+                cut = lines[0].strip().lower() == "cut"
+                paths.extend(Path(QUrl(line).toLocalFile()) for line in lines[1:] if QUrl(line).isLocalFile())
+        if not paths and mime.hasUrls():
+            paths.extend(Path(url.toLocalFile()) for url in mime.urls() if url.isLocalFile())
+        if mime.hasFormat("application/x-kde-cutselection"):
+            cut = bytes(mime.data("application/x-kde-cutselection")).strip() == b"1"
+        return paths, cut
 
     def delete_files(self) -> None:
         paths = self.selected_paths()
@@ -1182,13 +1363,15 @@ class MainWindow(QMainWindow):
         if not dest:
             return
         for src in paths:
-            target = self.resolve_duplicate_target(src, Path(dest) / src.name)
+            target = self.resolve_duplicate_target(src, Path(dest) / src.name, move=move)
             if target:
                 copy_or_move_path(src, target, move)
         self.refresh()
 
-    def resolve_duplicate_target(self, src: Path, target: Path) -> Path | None:
-        if not target.exists() or src == target:
+    def resolve_duplicate_target(self, src: Path, target: Path, move: bool = False) -> Path | None:
+        if src == target:
+            return None if move else unique_destination(target, self.store.settings.auto_rename_separator or "_")
+        if not target.exists():
             return target
         action = self.store.settings.duplicate_file_action
         if action == "Overwrite":

@@ -2,7 +2,7 @@
 Type=Application
 Version=1.0
 Name=ACDSee Classic
-Comment=Open the compiled ACDSee Classic Linux app
+Comment=Open the ACDSee Classic Linux app
 Exec=/home/lbruce/Codex-Workspace/acdsee_port/run_acdsee_compiled.sh
 Path=/home/lbruce/Codex-Workspace/acdsee_port
 Icon=image-viewer

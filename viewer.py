@@ -1,11 +1,11 @@
 from pathlib import Path
 
-from PyQt6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
-from PyQt6.QtGui import QAction, QDesktopServices, QIcon, QKeySequence, QPixmap
+from PyQt6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, QUrl
+from PyQt6.QtGui import QAction, QCursor, QDesktopServices, QIcon, QKeySequence, QMovie, QPixmap
 from PyQt6.QtPrintSupport import QPrintDialog, QPrinter
 from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QMainWindow, QMenu, QMessageBox, QToolBar
 
-from image_ops import flip_image, is_image, rotate_image
+from image_ops import flip_image, is_animated_gif, is_image, rotate_image
 from settings import APP_NAME, AppStore, apply_shortcut
 from widgets import ImageLabel
 
@@ -18,9 +18,14 @@ class ViewerWindow(QMainWindow):
         self.index = self.files.index(current) if current in self.files else 0
         self.zoom = 1.0
         self.pixmap = QPixmap()
+        self.gif_movie: QMovie | None = None
+        self.is_panning = False
+        self.pan_last_pos = QPoint()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.next_image)
         self.image_label = ImageLabel()
+        self.image_label.setMouseTracking(True)
+        self.image_label.installEventFilter(self)
         self.setCentralWidget(self.image_label)
         self.viewer_actions: dict[str, QAction] = {}
         self.make_menus()
@@ -111,7 +116,9 @@ class ViewerWindow(QMainWindow):
         if not path:
             self.image_label.setText("No image")
             return
+        self.stop_gif_movie()
         self.pixmap = QPixmap(str(path))
+        self.image_label.reset_pan()
         if self.store.settings.viewer_fit_window:
             self.fit_image()
         else:
@@ -120,11 +127,42 @@ class ViewerWindow(QMainWindow):
 
     def render_pixmap(self) -> None:
         if self.pixmap.isNull():
+            self.stop_gif_movie()
             self.image_label.setText("Cannot load image")
             return
         size = self.pixmap.size() * self.zoom
+        if self.should_animate_current_gif():
+            self.start_gif_movie(size)
+            return
+        self.stop_gif_movie()
         scaled = self.pixmap.scaled(size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         self.image_label.setPixmap(scaled)
+        self.update_pan_cursor()
+
+    def should_animate_current_gif(self) -> bool:
+        path = self.current_path()
+        return bool(path and not self.store.settings.display_disable_gif_animation and is_animated_gif(path))
+
+    def start_gif_movie(self, size: QSize) -> None:
+        path = self.current_path()
+        if not path:
+            return
+        scaled_size = QSize(max(1, int(size.width())), max(1, int(size.height())))
+        if self.gif_movie is None:
+            self.gif_movie = QMovie(str(path))
+            self.image_label.setMovie(self.gif_movie)
+        self.gif_movie.setScaledSize(scaled_size)
+        self.image_label.setText("")
+        if self.gif_movie.state() != QMovie.MovieState.Running:
+            self.gif_movie.start()
+        self.update_pan_cursor()
+
+    def stop_gif_movie(self) -> None:
+        if self.gif_movie is not None:
+            self.gif_movie.stop()
+            self.gif_movie = None
+        self.image_label.setMovie(None)
+        self.update_pan_cursor()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -136,12 +174,50 @@ class ViewerWindow(QMainWindow):
             return
         avail = self.image_label.size() - QSize(12, 12)
         self.zoom = min(avail.width() / self.pixmap.width(), avail.height() / self.pixmap.height(), 1.0)
+        self.image_label.reset_pan()
         self.render_pixmap()
 
     def set_zoom(self, zoom: float) -> None:
         self.store.settings.viewer_fit_window = False
         self.zoom = max(0.05, min(zoom, 8.0))
         self.render_pixmap()
+
+    def update_pan_cursor(self, position: QPoint | None = None) -> None:
+        if self.is_panning:
+            self.image_label.setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
+        position = position if position is not None else self.image_label.mapFromGlobal(QCursor.pos())
+        if self.image_label.can_pan() and self.image_label.pixmap_rect().contains(position):
+            self.image_label.setCursor(Qt.CursorShape.OpenHandCursor)
+        else:
+            self.image_label.setCursor(Qt.CursorShape.ArrowCursor)
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.image_label:
+            if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+                position = event.position().toPoint()
+                if self.image_label.can_pan() and self.image_label.pixmap_rect().contains(position):
+                    self.is_panning = True
+                    self.pan_last_pos = position
+                    self.update_pan_cursor(position)
+                    event.accept()
+                    return True
+            if event.type() == QEvent.Type.MouseMove:
+                position = event.position().toPoint()
+                if self.is_panning:
+                    self.image_label.pan_by(position - self.pan_last_pos)
+                    self.pan_last_pos = position
+                    event.accept()
+                    return True
+                self.update_pan_cursor(position)
+            if event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton and self.is_panning:
+                self.is_panning = False
+                self.update_pan_cursor(event.position().toPoint())
+                event.accept()
+                return True
+            if event.type() == QEvent.Type.Leave and not self.is_panning:
+                self.update_pan_cursor(QPoint(-1, -1))
+        return super().eventFilter(watched, event)
 
     def next_image(self) -> None:
         if self.files:

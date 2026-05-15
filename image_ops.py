@@ -24,6 +24,16 @@ def is_image(path: Path) -> bool:
     return path.suffix.lower() in IMAGE_EXTENSIONS
 
 
+def is_animated_gif(path: Path) -> bool:
+    if path.suffix.lower() != ".gif":
+        return False
+    try:
+        with Image.open(path) as img:
+            return getattr(img, "is_animated", False) and getattr(img, "n_frames", 1) > 1
+    except Exception:
+        return False
+
+
 def file_size_text(path: Path) -> str:
     size = path.stat().st_size
     if size >= 1024 * 1024:
